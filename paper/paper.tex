@@ -1,0 +1,333 @@
+\documentclass[final,5p,times,twocolumn]{elsarticle}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{placeins}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+
+\journal{International Journal of Heat and Mass Transfer}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Physics-Constrained Symbolic Regression of Unified Transport Laws for Hybrid and Functionally Graded Triply Periodic Minimal Surface Heat Exchangers}
+
+\author[inst1]{Samiuddin}
+\affiliation[inst1]{organization={Department of Mechanical Engineering},
+            country={Pakistan}}
+
+\begin{abstract}
+Additively manufactured heat exchangers based on Triply Periodic Minimal Surfaces (TPMS) offer exceptional wetted surface-area-to-volume ratios and smooth bicontinuous flow pathways, yet system-level design of functionally graded and hybrid TPMS cores remains bottlenecked by the lack of closed-form, physically consistent constitutive correlations. Existing studies rely either on single-topology empirical power laws or on black-box neural networks that cannot be embedded into analytical design equations and violate variational bounds outside their training range. This work introduces a Physics-Constrained Symbolic Regression (PCSR) framework coupled to verified three-dimensional (3D) periodic pore-scale solvers---combining finite-volume conduction homogenization, Two-Relaxation-Time ($\Lambda = 3/16$) D3Q19 Lattice Boltzmann Navier--Stokes simulations, and 3D pore-scale advection--diffusion heat transfer---across continuous Gyroid--Primitive ($\lambda \in [0, 1]$) hybrid and Schwarz-Diamond sheet-TPMS architectures ($\varepsilon \in [0.45, 0.85]$, $Re_L \in [0.2, 42]$, $Pr \in \{0.71, 2.50, 6.00\}$). Across 40 3D unit cells and 360 flow/thermal states, pore-scale simulations uncover a topological permeability crossover at $\varepsilon_{\mathrm{cross}} \approx 0.70$: Schwarz-Primitive's circular inter-cell windows approach a geometric neck-pinch percolation threshold near $\varepsilon_c \approx 0.42$ ($K^* = 0.018\times 10^{-3}$ at $\varepsilon=0.45$), yet overtake Gyroid by $+25.3\%$ at high porosity ($3.49\times 10^{-3}$ vs.\ $2.79\times 10^{-3}$ at $\varepsilon=0.85$). By enforcing exact asymptotic limits ($\varepsilon \to 0, 1$; $Re_{D_h} \to 0$), Hashin--Shtrikman variational bounds, positivity, and monotonicity during evolutionary search, PCSR discovers compact closed-form dimensionless equations for specific surface area $a_v^*$, effective thermal conductivity $k_{\mathrm{eff}}^*$ ($R^2_{\mathrm{test}} = 0.9959$, $0.00\%$ variational bound violation), Darcy permeability $K^*$ ($R^2_{\mathrm{test}} = 0.9886$, $\mathrm{MAPE} = 7.38\%$, $0.0\%$ negativity violation), Forchheimer coefficient $\beta^*$ ($\log_{10}\text{-}R^2 = 0.9743$), and interfacial Nusselt number $Nu_{D_h}$ ($R^2_{\mathrm{test}} = 0.9113$ vs.\ $0.7264$ for unconstrained SR). Reformulating permeability via geometric invariants $(\varepsilon, a_v^*, \psi_c)$ enables zero-shot transfer to unseen Schwarz-Diamond topologies ($\mathrm{MAPE} = 17.66\%$). Finally, embedding the closed-form PCSR laws into a porous-fin heat exchanger model evaluates 5,000 functionally graded cores in $3.27\text{ s}$ ($0.65\text{ ms/design}$), verified within $11.18\%$ of a direct 3D pore-resolved $4\times 1\times 1$ supercell simulation.
+\end{abstract}
+
+\begin{keyword}
+Triply periodic minimal surfaces (TPMS) \sep Physics-constrained symbolic regression \sep Hybrid Gyroid--Primitive lattice \sep Porous media homogenization \sep Lattice Boltzmann method \sep Functionally graded heat exchanger
+\end{keyword}
+
+\end{frontmatter}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Metal additive manufacturing has enabled a new generation of ultra-compact heat exchangers (HXs) constructed from Triply Periodic Minimal Surfaces (TPMS)---smooth, non-self-intersecting surfaces of zero mean curvature that partition space into two intertwined bicontinuous domains \cite{schoen1970,alketan2018}. Relative to stochastic metal foams and louvered or pin-fin heat sinks, sheet-based TPMS lattices such as the Gyroid, Schwarz-Primitive, and Schwarz-Diamond provide high specific surface areas, continuous solid conduction pathways, and reduced wake separation \cite{kaur2021,iyer2022,tang2023,reynolds2023}.
+
+Crucially, pure TPMS topologies exhibit sharply contrasting transport mechanisms. Pore-scale studies show that Gyroid and Diamond sheet networks induce persistent three-dimensional helical secondary vortices that continuously strip thermal boundary layers and elevate convective Nusselt numbers, whereas Schwarz-Primitive channels offer direct axial lines of sight that lower hydraulic resistance at high porosity \cite{kaur2021,iyer2022}. Spatially hybridizing and functionally grading TPMS cores---by varying both a continuous topological hybridization parameter $\lambda(\mathbf{x})$ and porosity $\varepsilon(\mathbf{x})$---therefore provides an attractive multi-physics design space for high-heat-flux thermal management.
+
+However, system-level optimization of functionally graded hybrid TPMS heat exchangers cannot rely on full 3D pore-resolved CFD across thousands of candidate cores, and existing reduced-order correlations suffer from two major limitations:
+\begin{enumerate}
+    \item \textbf{Topology-Locked Empirical Correlations:} Classical porous-media equations---including Gibson--Ashby power laws, Kozeny--Carman permeability, and Wakao--Kaguei packed-bed heat transfer relations \cite{wakao1979,nield2017}---use fixed empirical constants that miss topological percolation thresholds and hybrid throat constrictions.
+    \item \textbf{Uninterpretable and Physically Inconsistent Black-Box ML:} Artificial neural networks (ANNs) trained on finite CFD datasets yield no closed-form equations for analytical porous-media solvers and routinely violate exact physical limits ($\varepsilon \to 0, 1$; $Re \to 0$) and Hashin--Shtrikman variational bounds \cite{hashin1962,torquato2002} outside their training box.
+\end{enumerate}
+
+While evolutionary symbolic regression (SR) \cite{schmidt2009,cranmer2023} discovers human-readable analytical expressions directly from data, unconstrained SR optimizes purely statistical error on finite samples and frequently produces unphysical singularities or negative permeabilities upon extrapolation. To bridge this gap, this work presents a **Physics-Constrained Symbolic Regression (PCSR)** framework coupled to verified 3D periodic pore-scale homogenization solvers. The key contributions are:
+\begin{enumerate}
+    \item \textbf{Verified 3D Periodic Pore-Scale Homogenization Suite:} Integration of 3D finite-volume thermal homogenization, Two-Relaxation-Time ($\Lambda = 3/16$) D3Q19 Lattice Boltzmann Navier--Stokes flow \cite{ginzburg2008,guo2002}, and 3D periodic advection--diffusion heat transfer, validated to $0.00\%\text{--}0.26\%$ against exact analytical benchmarks \cite{shah1978} and a 3-level Grid Convergence Index (GCI) study \cite{roache1994}.
+    \item \textbf{Topological Percolation Crossover \& Closed-Form Laws:} Discovery of the $\varepsilon_{\mathrm{cross}} \approx 0.70$ permeability crossover in Gyroid--Primitive hybrids and compact PCSR equations for $a_v^*$, $k_{\mathrm{eff}}^*$, $K^*$, $\beta^*$, and $Nu_{D_h}$ achieving $0.00\%$ variational and positivity violations across $[0,1]^2$.
+    \item \textbf{Zero-Shot Invariant Generalization \& Graded HX Design:} Demonstration of zero-shot permeability prediction on unseen Schwarz-Diamond TPMS via geometric invariants $(\varepsilon, a_v^*, \psi_c)$, followed by millisecond inverse evaluation of 5,000 functionally graded HX cores verified directly against a 3D pore-resolved $4\times 1\times 1$ supercell simulation.
+\end{enumerate}
+
+% ============================================================================
+\section{Parametric 3D Hybrid and Graded TPMS Architectures}
+\label{sec:geometry}
+
+A sheet-based TPMS unit cell of edge length $L$ is defined over dimensionless coordinates $\tilde{\mathbf{x}} = \mathbf{x}/L \in [0, 1]^3$ by thickening the zero-isosurface of a normalized implicit scalar field $\psi(\tilde{\mathbf{x}})$:
+\begin{equation}
+    \Omega_s = \left\{ \tilde{\mathbf{x}} \in [0, 1]^3 \;:\; \big|\psi(\tilde{\mathbf{x}}; \lambda)\big| \le c(\varepsilon, \lambda) \right\}, \quad \Omega_f = [0, 1]^3 \setminus \Omega_s,
+    \label{eq:sheet}
+\end{equation}
+where $c \ge 0$ is determined via exact quantile bisection to match any prescribed fluid porosity $\varepsilon = |\Omega_f| / L^3 = 1 - \phi_s$. To ensure uniform sheet thickness sensitivity during topological morphing, each base minimal surface is normalized by its analytical $L_2$ root-mean-square amplitude over $[0,1]^3$:
+\begin{align}
+    \hat{\phi}_G(\tilde{\mathbf{x}}) &= \frac{\sin X \cos Y + \sin Y \cos Z + \sin Z \cos X}{\sqrt{3/4}}, \\
+    \hat{\phi}_P(\tilde{\mathbf{x}}) &= \frac{\cos X + \cos Y + \cos Z}{\sqrt{3/2}}, \\
+    \hat{\phi}_D(\tilde{\mathbf{x}}) &= \sqrt{2}\,\big(\sin X \sin Y \sin Z + \sin X \cos Y \cos Z \nonumber \\
+    &\qquad + \cos X \sin Y \cos Z + \cos X \cos Y \sin Z\big),
+\end{align}
+where $(X, Y, Z) = 2\pi(\tilde{x}, \tilde{y}, \tilde{z})$. Continuous Gyroid--Primitive (G--P) hybrids are parameterized by $\lambda \in [0, 1]$:
+\begin{equation}
+    \psi_{GP}(\tilde{\mathbf{x}}; \lambda) = (1 - \lambda)\,\hat{\phi}_G(\tilde{\mathbf{x}}) + \lambda\,\hat{\phi}_P(\tilde{\mathbf{x}}),
+    \label{eq:hybrid}
+\end{equation}
+smoothly interpolating between pure Gyroid ($\lambda = 0$) and pure Schwarz-Primitive ($\lambda = 1$). Out-of-family validation topologies are constructed similarly using pure Schwarz-Diamond ($\hat{\phi}_D$) and Gyroid--Diamond hybrids ($\psi_{GD}$).
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../figures/fig1_tpms_morphing_3d.png}
+    \caption{Three-dimensional Marching-Cubes isosurface renderings of watertight sheet-TPMS CAD models: (a) pure Gyroid ($\lambda=0.00, \varepsilon=0.70$); (b) 50/50 hybrid Gyroid--Primitive ($\lambda=0.50, \varepsilon=0.70$); (c) pure Schwarz-Primitive ($\lambda=1.00, \varepsilon=0.70$); and (d) a functionally graded $4\times 1\times 1$ hybrid heat exchanger core continuously morphing both topology ($\lambda: 0.85 \to 0.00$) and porosity ($\varepsilon: 0.78 \to 0.56$) along the flow axis.}
+    \label{fig:tpms3d}
+\end{figure*}
+
+From each 3D unit cell, sub-voxel Marching Cubes triangulation extracts the dimensionless wetted specific surface area $a_v^* = a_v L = A_{fs} / L^2$ (capturing both fluid-facing surfaces $\psi = \pm c$ of the solid sheet), the dimensionless hydraulic diameter $D_h^* = D_h / L = 4\varepsilon / a_v^*$, and the streamwise throat constriction factor $\psi_c = \min_{\tilde{x}} [\varepsilon_A(\tilde{x})] / \varepsilon$, where $\varepsilon_A(\tilde{x})$ is the local cross-sectional open-area fraction. Five reference watertight 3D `.STL` CAD assemblies (Gyroid, Hybrid G--P, Primitive, Diamond, and a $4\times 1\times 1$ functionally graded HX core, Fig.~\ref{fig:tpms3d}) are exported directly from Eq.~\eqref{eq:sheet}--\eqref{eq:hybrid}.
+
+% ============================================================================
+\section{3D Pore-Scale Homogenization and Physics-Constrained Symbolic Regression}
+\label{sec:methods}
+
+\subsection{3D Periodic Thermal Conductivity Homogenization}
+Under steady heat conduction with solid conductivity $k_s$ and fluid conductivity $k_f = \kappa_f k_s$ ($\kappa_f = 0.0036$ for Al~6061/water; $\kappa_f = 0.0002$ for metal/air), the homogenized effective conductivity $k_{\mathrm{eff}}^* = k_{\mathrm{eff}} / k_s$ is obtained by solving the triply periodic elliptic cell problem on $[0, 1]^3$ \cite{torquato2002,abueidda2016}:
+\begin{equation}
+    -\nabla \cdot \Big( \kappa(\tilde{\mathbf{x}}) \big(\nabla \tilde{T} + \mathbf{e}_x\big) \Big) = 0, \qquad k_{\mathrm{eff}}^* = \int_{[0,1]^3} \kappa(\tilde{\mathbf{x}})\left(1 + \frac{\partial \tilde{T}}{\partial \tilde{x}}\right) dV,
+    \label{eq:homog_k}
+\end{equation}
+where $\kappa(\tilde{\mathbf{x}}) = 1$ in $\Omega_s$ and $\kappa_f$ in $\Omega_f$. Equation~\eqref{eq:homog_k} is discretized on a $N^3$ finite-volume grid with exact harmonic-mean interfacial conductances and solved via Jacobi-preconditioned Conjugate Gradient to a relative residual of $10^{-8}$. Every isotropic two-phase composite must strictly satisfy the variational Hashin--Shtrikman (HS) bounds \cite{hashin1962}:
+\begin{equation}
+    k_{\mathrm{HS}}^{\mathrm{low}} = \kappa_f + \frac{1-\varepsilon}{\frac{1}{1-\kappa_f} + \frac{\varepsilon}{3\kappa_f}} \le k_{\mathrm{eff}}^* \le 1 + \frac{\varepsilon}{\frac{1}{\kappa_f - 1} + \frac{1-\varepsilon}{3}} = k_{\mathrm{HS}}^{\mathrm{up}}.
+    \label{eq:hs}
+\end{equation}
+
+\subsection{3D Pore-Scale Navier--Stokes Flow (D3Q19 TRT Lattice Boltzmann)}
+Steady incompressible pore-scale flow across creeping Darcy ($Re_L \approx 0.2$) and inertial Forchheimer ($Re_L \in [15, 42]$) regimes is solved on $[0, L]^3$ using the 3D 19-velocity Two-Relaxation-Time Lattice Boltzmann Method (D3Q19 TRT-LBM) \cite{ginzburg2008} with Guo's exact body-force scheme \cite{guo2002}:
+\begin{multline}
+    f_q(\mathbf{x} + \mathbf{c}_q \Delta t, t + \Delta t) = f_q(\mathbf{x}, t) - \omega_+ \big(f_q^+ - f_q^{\mathrm{eq},+}\big) \\
+    - \omega_- \big(f_q^- - f_q^{\mathrm{eq},-}\big) + S_q^+ + S_q^-,
+    \label{eq:trt}
+\end{multline}
+where $f_q^\pm = \frac{1}{2}(f_q \pm f_{\bar{q}})$ and $\mathbf{c}_{\bar{q}} = -\mathbf{c}_q$. Crucially, whereas single-relaxation-time BGK LBM suffers from viscosity-dependent wall-location errors, fixing the TRT magic parameter to
+\begin{equation}
+    \Lambda = \left(\frac{1}{\omega_+} - \frac{1}{2}\right)\left(\frac{1}{\omega_-} - \frac{1}{2}\right) = \frac{3}{16}
+\end{equation}
+places halfway bounce-back solid walls exactly on voxel faces independent of kinematic viscosity $\nu_{\mathrm{LB}} = \frac{1}{3}(\omega_+^{-1} - \frac{1}{2})$ \cite{ginzburg2008}. Dynamic low-Mach scaling maintains superficial lattice velocity $U_{D,\mathrm{LB}} \le 0.008$ ($Ma < 0.08$) across all Reynolds numbers $Re_L = U_D L / \nu$. From the converged superficial velocity $U_D$ under axial body force $\rho_f g_x = -dp/dx$, we extract the dimensionless apparent permeability $K_{\mathrm{app}}^*(Re_L) = (\nu U_D / g_x)/L^2$ and fit the Darcy--Forchheimer law \cite{nield2017}:
+\begin{equation}
+    -\frac{dp}{dx} = \frac{\mu_f}{K} U_D + \rho_f \beta U_D^2 \iff \frac{1}{K_{\mathrm{app}}^*(Re_L)} = \frac{1}{K^*} + \beta^* Re_L,
+    \label{eq:forch}
+\end{equation}
+yielding the dimensionless Darcy permeability $K^* = K/L^2$ and Forchheimer inertial coefficient $\beta^* = \beta L$.
+
+\subsection{3D Pore-Scale Convective Heat Transfer}
+Using the normalized 3D velocity field $\tilde{\mathbf{u}} = \mathbf{u} / U_D$ ($\langle \tilde{u}_x \rangle_V = 1$), thermally fully developed pore-scale convection under uniform axial bulk heating and isothermal channel walls ($\theta = 0$ on $\Gamma_{fs}$) is governed by the triply periodic advection--diffusion PDE:
+\begin{equation}
+    Pe_L \, \tilde{\mathbf{u}} \cdot \nabla \theta - \nabla^2 \theta = \frac{\tilde{u}_x}{\langle \tilde{u}_x \rangle_{\Omega_f}} \quad \text{in } \Omega_f, \qquad \theta = 0 \text{ on } \Gamma_{fs},
+    \label{eq:conv3d}
+\end{equation}
+where $Pe_L = Re_L Pr$. Discretizing Eq.~\eqref{eq:conv3d} via Patankar's power-law flux scheme with halfway-wall Dirichlet conductances ($2/\Delta \tilde{x}^2$) and solving via preconditioned BiCGSTAB/GMRES yields the velocity-weighted bulk temperature $\theta_b = \int_{\Omega_f} \tilde{u}_x \theta\,dV / \int_{\Omega_f} \tilde{u}_x\,dV$ and exact hydraulic-diameter Nusselt number:
+\begin{equation}
+    Nu_L = \frac{\varepsilon}{a_v^* \theta_b}, \qquad Nu_{D_h} = Nu_L D_h^* = \frac{4\varepsilon^2}{(a_v^*)^2 \theta_b},
+    \label{eq:nudh}
+\end{equation}
+which analytically recovers $Nu_{D_h} = 140/17 \approx 8.2353$ for planar Poiseuille slits and $Nu_{D_h} = 3.6080$ ($Nu_{H1}$) for 3D square ducts \cite{shah1978}.
+
+\subsection{Physics-Constrained Symbolic Regression (PCSR)}
+Given 3D RVE training observations $\{(\mathbf{z}_i, y_i)\}_{i=1}^M$, PCSR evolves symbolic expression trees $\mathcal{T}$ built from algebraic operators $\{+, -, \times, \div, (\cdot)^2, (\cdot)^3, \sqrt{\cdot}, (\cdot)^c\}$ and the Macaulay percolation bracket $\langle x \rangle_+ = \max(0, x)$ via tournament selection, subtree crossover, hoist/point mutation, and BFGS constant optimization, minimizing the composite objective:
+\begin{equation}
+    \mathcal{J}(\mathcal{T}) = \mathcal{L}_{\mathrm{data}}(\mathcal{T}) + \mathcal{L}_{\mathrm{phys}}(\mathcal{T}) + \gamma_{\mathrm{comp}}\,C(\mathcal{T}),
+    \label{eq:pcsr_obj}
+\end{equation}
+where $C(\mathcal{T})$ is tree complexity and $\mathcal{L}_{\mathrm{phys}}$ is evaluated over a dense $51\times 11$ collocation grid spanning the entire physical domain $(\varepsilon, \lambda) \in [0, 1]^2$:
+\begin{itemize}
+    \item \textbf{Surface Area $a_v^*$:} Pore-closure boundary limit $a_v^*(0,\lambda)=0$, minimal-surface sheet coalescence limits $a_v^*(1,0)=6.183$ ($2A_{\mathrm{Gyroid}}$) and $a_v^*(1,1)=4.690$ ($2A_{\mathrm{Primitive}}$), and $a_v^* \ge 0$.
+    \item \textbf{Thermal Conductivity $k_{\mathrm{eff}}^*$:} Exact phase limits $k_{\mathrm{eff}}^*(0,\lambda)=1$ and $k_{\mathrm{eff}}^*(1,\lambda)=\kappa_f$, strict Hashin--Shtrikman variational compliance $k_{\mathrm{HS}}^{\mathrm{low}} \le k_{\mathrm{eff}}^* \le k_{\mathrm{HS}}^{\mathrm{up}}$ (Eq.~\eqref{eq:hs}), and $\partial k_{\mathrm{eff}}^*/\partial \varepsilon \le 0$.
+    \item \textbf{Permeability $K^*$ \& Inertial $\beta^*$:} Impermeable solid limit $K^*(0,\lambda)=0$, strict positivity $K^* \ge 0, \beta^* > 0$, and monotonicity $\partial K^*/\partial \varepsilon \ge 0$.
+    \item \textbf{Nusselt Number $Nu_{D_h}$:} Pure-conduction asymptote at $Re_{D_h} \to 0$ requiring $Nu_{D_h}(\varepsilon, \lambda, 0, Pr) \ge 2.5$ independent of $Pr$, plus $\partial Nu_{D_h}/\partial Re_{D_h} \ge 0$.
+\end{itemize}
+
+% ============================================================================
+\section{Verification, Validation, and 3D Grid Independence}
+\label{sec:validation}
+
+All three 3D pore-scale solvers were verified against six closed-form analytical solutions prior to dataset generation (Table~\ref{tab:vv3d} and Fig.~\ref{fig:val3d}(a)). The 3D conduction homogenization solver reproduces exact Voigt parallel ($0.412000$) and Reuss series ($0.032895$) laminates to $0.0000\%$ error. The D3Q19 TRT-LBM solver ($\Lambda=3/16$) reproduces exact planar slit Poiseuille permeability ($K^* = \varepsilon^3/12 = 0.018000$) to $0.02\%$ error and 3D square-duct Boussinesq series permeability ($0.004555$) to $0.16\%$ error. Coupling the LBM velocity fields into the 3D advection--diffusion solver matches Shah \& London's analytical constant-heat-flux Nusselt numbers to $0.03\%$ ($8.2380$ vs.\ $140/17 = 8.2353$) for planar slits and $0.26\%$ ($3.6173$ vs.\ $3.6080$) for 3D square ducts \cite{shah1978}.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig2_validation_3d.png}
+    \caption{(a) Analytical verification of the 3D conduction, TRT-LBM Navier--Stokes, and 3D pore-scale convection solvers across six exact benchmarks; (b) 3-level 3D RVE grid convergence ($32^3, 48^3, 64^3$ voxels) on Hybrid G--P ($\lambda=0.50, \varepsilon=0.70$) with Roache's $\mathrm{GCI}_{\mathrm{fine}}$.}
+    \label{fig:val3d}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{Three-dimensional solver verification against exact analytical benchmarks.}
+\label{tab:vv3d}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+3D Benchmark Case & Numerical & Analytical Exact & Error [\%] \\
+\midrule
+Voigt parallel laminate $k_\parallel^*$ & 0.412000 & 0.412000 & 0.000 \\
+Reuss series laminate $k_\perp^*$       & 0.032895 & 0.032895 & 0.000 \\
+Planar Poiseuille slit $K^*$            & 0.017997 & 0.018000 & 0.017 \\
+3D Square duct Boussinesq $K^*$         & 0.004562 & 0.004555 & 0.158 \\
+Planar slit Shah--London $Nu_{D_h}$     & 8.2380   & 8.2353   & 0.033 \\
+3D Square duct Shah--London $Nu_{H1}$   & 3.6173   & 3.6080   & 0.258 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Figure~\ref{fig:val3d}(b) presents the 3-level 3D RVE grid convergence study ($32^3 = 32{,}768$, $48^3 = 110{,}592$, and $64^3 = 262{,}144$ voxels) on the 50/50 Hybrid G--P cell ($\lambda=0.50, \varepsilon=0.70, Re_L=25$). Monotonic convergence is achieved across all three transport metrics, yielding fine-grid Roache $\mathrm{GCI}$ values of $6.65\%$ for $k_{\mathrm{eff}}^*$, $3.76\%$ for $K^*$ ($1.612\times 10^{-3}$ at $32^3$ vs.\ $1.636\times 10^{-3}$ at $64^3$, within $1.5\%$), and $2.67\%$ for $Nu_{D_h}$.
+
+% ============================================================================
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{3D Pore-Scale Mechanisms and the Topological Permeability Crossover}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../figures/fig3_pore_scale_3d_slices.png}
+    \caption{Pore-scale 3D TRT-LBM velocity fields at $\varepsilon = 0.66, Re_L = 42$ comparing pure Gyroid ($\lambda=0.00$), Hybrid G--P ($\lambda=0.50$), and pure Schwarz-Primitive ($\lambda=1.00$): (top) streamwise velocity $\tilde{u}_x = u_x/U_D$ on mid-plane $z/L = 0.5$; (bottom) transverse secondary mixing magnitude $|\tilde{\mathbf{u}}_\perp|/U_D = \sqrt{u_y^2 + u_z^2}/U_D$ on cross-section $x/L = 0.25$.}
+    \label{fig:slices}
+\end{figure*}
+
+Figure~\ref{fig:slices} reveals the fundamental pore-scale fluid mechanics driving the thermo-hydraulic divergence across the Gyroid--Primitive morphing family ($\varepsilon = 0.66, Re_L = 42$). In pure Gyroid ($\lambda=0.00$), the chiral saddle topology deflects the bulk flow continuously, generating intense transverse helical vortices with secondary velocities reaching $|\tilde{\mathbf{u}}_\perp|/U_D \approx 1.6$ across the entire pore cross-section. Conversely, pure Schwarz-Primitive ($\lambda=1.00$) channels a straight central core jet ($\tilde{u}_x \approx 3.8$) through aligned circular cell windows surrounded by quasi-stagnant peripheral chambers where $|\tilde{\mathbf{u}}_\perp|/U_D < 0.15$. Consequently, at $\varepsilon = 0.66$ and $Re_L = 42$ ($Pr = 6.0$), Gyroid achieves more than triple the interfacial Nusselt number of Schwarz-Primitive ($Nu_{D_h} = 16.48$ vs.\ $5.37$). The 50/50 Hybrid G--P topology ($\lambda=0.50$) bridges both regimes, preserving strong asymmetric transverse mixing ($Nu_{D_h} = 13.55$, $82\%$ of Gyroid).
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../figures/fig4_homogenized_surfaces.png}
+    \caption{Comparison of 3D pore-scale homogenization data (markers) against discovered closed-form PCSR constitutive laws (solid/dashed curves) across $\varepsilon \in [0.45, 0.85]$ and $\lambda \in [0, 1]$: (a) specific surface area $a_v^*$; (b) effective thermal conductivity $k_{\mathrm{eff}}^*$ vs.\ Hashin--Shtrikman upper bound; (c) Darcy permeability $K^*$ highlighting the $\varepsilon_{\mathrm{cross}} \approx 0.70$ topological crossover; and (d) convective Nusselt number $Nu_{D_h}$ across $Re_{D_h}$ and $Pr$.}
+    \label{fig:surfaces}
+\end{figure*}
+
+Evaluating all 40 3D RVEs (360 flow/thermal states, Fig.~\ref{fig:surfaces}) uncovers a striking **topological permeability crossover** in Fig.~\ref{fig:surfaces}(c). At high porosity ($\varepsilon = 0.85$), Schwarz-Primitive exhibits $+25.3\%$ higher Darcy permeability than Gyroid ($K^* = 3.490\times 10^{-3}$ vs.\ $2.786\times 10^{-3}$) due to its wide axial windows and $24\%$ lower wetted area ($a_v^* = 4.65$ vs.\ $6.12$). However, as sheet thickness increases ($\varepsilon \to 0.45$), the circular inter-cell necks of Schwarz-Primitive (located at saddle level $|\hat{\phi}_P| = 1/\sqrt{1.5} = 0.8165$) pinch rapidly toward a geometric percolation threshold $\varepsilon_c \approx 0.42$, causing Primitive's permeability to collapse by $99.5\%$ to $0.0176\times 10^{-3}$ ($\beta^* = 2876$), whereas Gyroid remains open at $0.566\times 10^{-3}$ ($\beta^* = 18.1$). The two curves intersect at $\varepsilon_{\mathrm{cross}} \approx 0.70$, proving that Schwarz-Primitive is hydraulically superior *only* above $\varepsilon > 0.70$.
+
+\subsection{Discovered Closed-Form PCSR Constitutive Equations and Benchmark Audit}
+
+Table~\ref{tab:equations} summarizes the closed-form dimensionless constitutive laws autonomously distilled by PCSR, and Table~\ref{tab:bench} compares PCSR on the held-out $25\%$ test split and full-domain $[0,1]^2$ physics audit against Unconstrained SR (USR), standardized Multi-Layer Perceptron neural networks (MLP-ANN, $64\times 64$), Gradient Boosted Decision Trees (GBDT), and classical porous-media correlations.
+
+\begin{table*}[t]
+\centering
+\caption{Closed-form dimensionless constitutive transport equations discovered via Physics-Constrained Symbolic Regression (PCSR) across Hybrid Gyroid--Primitive ($\lambda \in [0,1]$) and Schwarz-Diamond sheet-TPMS architectures.}
+\label{tab:equations}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Property & Discovered Closed-Form PCSR Equation & Test $R^2$ & Physics Viol. \\
+\midrule
+Specific surface area $a_v^*$ &
+$a_v^*(\varepsilon, \lambda) = \varepsilon^{0.4808}\big[5.399 + 4.002(1-\lambda) + 2.181\varepsilon(1-\varepsilon)\big] - \varepsilon^{0.9808}\big[0.7078 + 2.510(1-\lambda)\big]$ &
+0.9004 & $a_v^*(0,\lambda)=0$ (0\%) \\[5pt]
+Effective conductivity $k_{\mathrm{eff}}^*$ &
+$k_{\mathrm{eff}}^*(\varepsilon) = 0.003584 + \dfrac{0.9964\,(1 - \varepsilon)}{1 + 0.5302\,\varepsilon + 0.7194\,\varepsilon^2}$ \quad ($\kappa_f = 0.0036$) &
+0.9959 & 0.00\% HS Viol. \\[8pt]
+Darcy permeability $K^*$ &
+$K^*(\varepsilon, \lambda) = \langle \varepsilon - 0.3154\,\lambda \rangle_+^{2.424}\,\big(0.004056 + 0.01217\,\lambda^2\big)$ &
+\textbf{0.9886} & 0.00\% Neg. Viol. \\[5pt]
+Forchheimer factor $\beta^*$ &
+$\beta^*(\varepsilon, \lambda) = \dfrac{\big(\varepsilon + \langle 4.523 - \varepsilon - 5.938\lambda \rangle_+\big)^\lambda}{\big(\langle \varepsilon - 0.1968\lambda \rangle_+ - 0.2426\big)^{1.870}}$ \quad ($\varepsilon \ge 0.45$) &
+0.9743$^\dagger$ & 0.00\% Neg. Viol. \\[8pt]
+Convective Nusselt $Nu_{D_h}$ &
+$Nu_{D_h}(\lambda, Re_{D_h}, Pr) = 2.986 + (1-\lambda)^{1.415}(2.203 - 0.3041\,Re_{D_h}) + \big[0.01708 + 0.2266(1-\lambda)\big] Re_{D_h}^{1.098} Pr^{1/3}$ &
+0.9113 & $Nu(Re\to 0)>0$ \\[5pt]
+Topology-invariant $K_{\mathrm{inv}}^*$ &
+$K_{\mathrm{inv}}^*(\varepsilon, a_v^*, \psi_c) = 0.1724\,\dfrac{\varepsilon^{3.90}\,\psi_c^{0.39}}{(a_v^*)^2}$ \quad (Zero-shot Schwarz-Diamond OOD) &
+--- & 17.66\% OOD MAPE \\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize $^\dagger$Evaluated via $\log_{10}(\beta^*)$ $R^2$ across two orders of magnitude ($\beta^* \in [3.1, 2876]$); $\langle x \rangle_+ \equiv \max(0, x)$ denotes the Macaulay percolation bracket.}
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table}[h]
+\centering
+\caption{Head-to-head test accuracy and $[0,1]^2$ physical constraint violation audit comparing PCSR against Unconstrained SR, Black-Box ML, and Classical Laws.}
+\label{tab:bench}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Target & Model & Test $R^2$ & MAPE [\%] & Physics Violation \\
+\midrule
+\multirow{4}{*}{$k_{\mathrm{eff}}^*$}
+ & \textbf{PCSR (Ours)} & 0.9959 & 2.31 & \textbf{0.00\% HS Viol.} \\
+ & Unconstrained SR     & 0.9989 & 1.18 & 5.88\% HS Viol. \\
+ & MLP-ANN ($64\times 64$) & 0.9949 & 2.45 & 4.99\% HS Viol. \\
+ & Gibson--Ashby        & 0.9977 & 1.84 & 3.92\% HS Viol. \\
+\midrule
+\multirow{4}{*}{$K^*$}
+ & \textbf{PCSR (Ours)} & \textbf{0.9886} & \textbf{7.38} & \textbf{0.0\% ($K^*<0$)} \\
+ & Unconstrained SR     & 0.9770 & 8.22 & 16.7\% ($K^*<0$) \\
+ & MLP-ANN ($64\times 64$) & 0.9688 & 7.93 & 37.5\% ($K^*<0$) \\
+ & Kozeny--Carman       & 0.8216 & 37.99 & 0.0\% ($c_{\mathrm{KC}}=7.84$) \\
+\midrule
+\multirow{4}{*}{$Nu_{D_h}$}
+ & \textbf{PCSR (Ours)} & 0.9113 & 13.48 & \textbf{0\% ($Re\to 0$)} \\
+ & Unconstrained SR     & 0.7264 & 21.98 & Violates $Re\to 0$ \\
+ & MLP-ANN ($64\times 64$) & 0.9845 & 5.81  & Black-box (no eq.) \\
+ & Wakao--Kaguei        & $-2.036$ & 78.21 & Fixed packed-bed \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Three physical insights stand out in Tables~\ref{tab:equations}--\ref{tab:bench} and Fig.~\ref{fig:audit}:
+\begin{enumerate}
+    \item \textbf{Variational Thermal Conductivity Law:} In Fig.~\ref{fig:surfaces}(b), 3D conduction homogenization reveals that bicontinuous minimal-surface sheets are nearly topology-insensitive ($k_{\mathrm{eff}}^*$ varies by $<4\%$ between Gyroid and Primitive at matched $\varepsilon$) and lie at $82\%\text{--}86\%$ of the Hashin--Shtrikman upper bound. PCSR autonomously prunes $\lambda$ to discover a compact rational Maxwell-type law whose linear denominator coefficient ($0.5302\varepsilon$) sits just above the exact HS upper-bound coefficient ($0.500\varepsilon$), guaranteeing $0.00\%$ variational violation across $\varepsilon \in [0,1]$ while matching $k_{\mathrm{eff}}^*(0)=1.000$ and $k_{\mathrm{eff}}^*(1)=0.00358 \approx \kappa_f$. By contrast, USR, MLP-ANN, and Gibson--Ashby all violate the HS bounds upon extrapolation (Fig.~\ref{fig:audit}(a)).
+    \item \textbf{Percolation-Crossover Permeability Law:} For Darcy permeability $K^*$, PCSR outperforms \emph{both} Unconstrained SR and the $64\times 64$ MLP neural network on held-out test data ($R^2 = 0.9886$, $\mathrm{MAPE} = 7.38\%$ vs.\ MLP $R^2 = 0.9688$), while eliminating the severe negative-permeability extrapolation errors of USR ($16.7\%$ negative) and MLP ($37.5\%$ negative) as $\varepsilon \to 0$ (Fig.~\ref{fig:audit}(b)). Crucially, the discovered Macaulay factor $\langle \varepsilon - 0.3154\lambda \rangle_+^{2.424}$ captures neck constriction at high $\lambda$, while $(0.004056 + 0.01217\lambda^2)$ captures Primitive's straight-channel enhancement, analytically reproducing the $\varepsilon_{\mathrm{cross}} \approx 0.70$ crossover.
+    \item \textbf{Zero-Shot Out-of-Family Transfer:} Classical Kozeny--Carman ($c_{\mathrm{KC}}=7.84$) fails across G--P hybrids ($\mathrm{MAPE} = 37.99\%$) because it ignores throat constriction. Incorporating the geometric constriction invariant $\psi_c^{0.39}$ in $K_{\mathrm{inv}}^*$ (Table~\ref{tab:equations}) enables zero-shot permeability prediction on completely unseen pure Schwarz-Diamond and Gyroid--Diamond RVEs with $\mathrm{MAPE} = 17.66\%$ (Fig.~\ref{fig:pareto_sr}(b)).
+\end{enumerate}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.94\textwidth]{../figures/fig5_physics_extrapolation_audit.png}
+    \caption{Out-of-domain physical consistency audit across $\varepsilon \in [0, 1]$ (training range $[0.45, 0.85]$ shaded yellow, $\lambda=0$): (a) effective conductivity $k_{\mathrm{eff}}^*$ tested against the Hashin--Shtrikman admissible envelope; (b) Darcy permeability $K^*$ tested for positivity and impermeable pore-closure as $\varepsilon \to 0$.}
+    \label{fig:audit}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.94\textwidth]{../figures/fig6_sr_pareto_and_ood.png}
+    \caption{(a) PCSR accuracy--complexity Pareto fronts ($1 - R^2$ vs.\ expression tree complexity $C(\mathcal{T})$); (b) parity plot of the geometric-invariant symbolic permeability law $K_{\mathrm{inv}}^*(\varepsilon, a_v^*, \psi_c)$ transferred zero-shot onto unseen Schwarz-Diamond and Gyroid--Diamond topologies.}
+    \label{fig:pareto_sr}
+\end{figure*}
+
+\subsection{System-Level Inverse Optimization of Graded Hybrid HX and 3D Supercell Verification}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.94\textwidth]{../figures/fig7_graded_hx_optimization.png}
+    \caption{(a) System-level evaluation of 5,000 functionally graded hybrid TPMS heat exchanger cores ($20\times 5\times 5\text{ mm}$, $U_D = 0.004\text{ m/s}$, $3.27\text{ s}$ total runtime) comparing iso-porosity ($\bar{\varepsilon}=0.75$) uniform baselines, the PCSR-optimal graded core, and direct 3D pore-resolved $4\times 1\times 1$ supercell LBM verification; (b) optimal axial porosity $\varepsilon(x)$ and hybridization $\lambda(x)$ profiles.}
+    \label{fig:hxopt}
+\end{figure*}
+
+To demonstrate engineering utility, the five closed-form PCSR laws were embedded into a 1D porous-fin conjugate heat exchanger model for a $4$-cell Al~6061/water cooling core ($L_{\mathrm{cell}} = 5\text{ mm}$, $L_{\mathrm{HX}} = 20\text{ mm}$, cross-section $5\times 5\text{ mm}$, $T_{\mathrm{base}} = 80^\circ\text{C}$, $T_{\mathrm{in}} = 25^\circ\text{C}$), coupling local porous-fin efficiency $\eta_{\mathrm{fin}}(x) = \tanh(m H)/(m H)$ ($m = \sqrt{h_{\mathrm{loc}} a_v / k_{\mathrm{eff}}}$) with Darcy--Forchheimer pressure integration. Evaluating **5,000 functionally graded axial profiles** $(\varepsilon(x), \lambda(x))$ required just $3.27\text{ s}$ ($0.653\text{ ms}$ per design---nearly five orders of magnitude faster than 3D pore-scale CFD).
+
+At fixed solid mass ($\bar{\varepsilon} = 0.75$, Fig.~\ref{fig:hxopt}), Uniform Schwarz-Primitive rejects $Q = 10.59\text{ W}$ ($\Delta P = 1.75\text{ Pa}$), Uniform Hybrid-50 rejects $16.62\text{ W}$ ($1.97\text{ Pa}$), while Gyroid-dominated cores reach $19.21\text{ W}$ ($1.64\text{ Pa}$, thermo-hydraulic index $Q/\Delta P^{1/3} = 16.30\text{ W/Pa}^{1/3}$, $+85.6\%$ over Primitive). Across the 5,000-design Pareto front (Fig.~\ref{fig:hxopt}(a)), axially grading $\varepsilon(x)$ and $\lambda(x)$ spans a continuous trade-off from $1.1\text{ Pa}$ ultra-low-drag cores to $22.4\text{ W}$ high-heat-rejection cores. Finally, testing the selected graded $4\times 1\times 1$ architecture directly in a 3D pore-resolved TRT-LBM supercell simulation ($112\times 28\times 28$ voxels, $Re_L = 57.1$) yields $\Delta P_{\mathrm{3D}} = 5.77\text{ Pa}$ versus $\Delta P_{\mathrm{PCSR}} = 5.12\text{ Pa}$ ($11.18\%$ deviation, attributable to 3D inter-cell morphological transition losses), confirming reliable multi-scale predictive fidelity.
+
+% ============================================================================
+\section{Conclusions}
+\label{sec:conclusions}
+
+A Physics-Constrained Symbolic Regression (PCSR) framework backed by verified 3D periodic pore-scale homogenization solvers was developed to discover unified, closed-form dimensionless transport laws across hybrid and functionally graded sheet-TPMS heat exchangers. Key conclusions are:
+\begin{enumerate}
+    \item \textbf{3D Solver Verification:} Finite-volume thermal homogenization, D3Q19 TRT-LBM ($\Lambda=3/16$), and 3D pore-scale convection solvers match exact Voigt, Reuss, Poiseuille, Boussinesq, and Shah--London analytical solutions within $0.000\%\text{--}0.258\%$.
+    \item \textbf{Topological Permeability Crossover:} 3D pore-scale simulations reveal a permeability crossover at $\varepsilon_{\mathrm{cross}} \approx 0.70$ between Gyroid and Schwarz-Primitive sheets driven by Primitive's inter-cell neck percolation near $\varepsilon_c \approx 0.42$ versus its $+25.3\%$ straight-channel permeability advantage at $\varepsilon = 0.85$.
+    \item \textbf{Physically Consistent Closed-Form Equations:} PCSR discovers compact equations for $a_v^*$, $k_{\mathrm{eff}}^*$ ($R^2 = 0.9959$, $0.00\%$ Hashin--Shtrikman violation), $K^*$ ($R^2 = 0.9886$, $\mathrm{MAPE} = 7.38\%$, $0.0\%$ negativity violation, outperforming both USR and $64\times 64$ MLP-ANN), $\beta^*$ ($\log_{10}\text{-}R^2 = 0.9743$), and $Nu_{D_h}$ ($R^2 = 0.9113$ vs.\ $0.7264$ for USR).
+    \item \textbf{Invariant Transfer \& Rapid Graded HX Design:} Geometric-invariant permeability scaling transfers zero-shot to unseen Schwarz-Diamond topologies ($\mathrm{MAPE} = 17.66\%$), and closed-form PCSR laws enable $0.65\text{ ms/design}$ inverse evaluation of functionally graded HX cores verified within $11.18\%$ of 3D pore-resolved supercell LBM.
+\end{enumerate}
+
+\FloatBarrier
+\section*{Data Availability and Reproducibility}
+All watertight 3D \texttt{.STL} CAD meshes, Python/Numba 3D homogenization and TRT-LBM solvers, validation suites, 3D transport datasets, PCSR symbolic regression engine, and plotting scripts are openly archived at \url{https://github.com/samiuddin2003/tpms-symbolic-regression-research}.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+\end{document}

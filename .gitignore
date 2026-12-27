@@ -1,0 +1,13 @@
+.venv
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.spl
+paper/preview_*.png
+results/*.npz
