@@ -19,8 +19,11 @@
 
 \title{Physics-Constrained Symbolic Regression of Unified Transport Laws for Hybrid and Functionally Graded Triply Periodic Minimal Surface Heat Exchangers}
 
-\author[inst1]{Samiuddin}
-\affiliation[inst1]{organization={Department of Mechanical Engineering},
+\author[1]{Sami Ud Din\corref{cor1}}
+\ead{samibughio2003@gmail.com}
+\cortext[cor1]{Corresponding author.}
+\affiliation[1]{organization={Department of Mechanical Engineering, NED University of Engineering and Technology},
+            city={Karachi},
             country={Pakistan}}
 
 \begin{abstract}
@@ -47,7 +50,7 @@ However, system-level optimization of functionally graded hybrid TPMS heat excha
     \item \textbf{Uninterpretable and Physically Inconsistent Black-Box ML:} Artificial neural networks (ANNs) trained on finite CFD datasets yield no closed-form equations for analytical porous-media solvers and routinely violate exact physical limits ($\varepsilon \to 0, 1$; $Re \to 0$) and Hashin--Shtrikman variational bounds \cite{hashin1962,torquato2002} outside their training box.
 \end{enumerate}
 
-While evolutionary symbolic regression (SR) \cite{schmidt2009,cranmer2023} discovers human-readable analytical expressions directly from data, unconstrained SR optimizes purely statistical error on finite samples and frequently produces unphysical singularities or negative permeabilities upon extrapolation. To bridge this gap, this work presents a **Physics-Constrained Symbolic Regression (PCSR)** framework coupled to verified 3D periodic pore-scale homogenization solvers. The key contributions are:
+While evolutionary symbolic regression (SR) \cite{schmidt2009,cranmer2023} discovers human-readable analytical expressions directly from data, unconstrained SR optimizes purely statistical error on finite samples and frequently produces unphysical singularities or negative permeabilities upon extrapolation. To bridge this gap, this work presents a \textbf{Physics-Constrained Symbolic Regression (PCSR)} framework coupled to verified 3D periodic pore-scale homogenization solvers. The key contributions are:
 \begin{enumerate}
     \item \textbf{Verified 3D Periodic Pore-Scale Homogenization Suite:} Integration of 3D finite-volume thermal homogenization, Two-Relaxation-Time ($\Lambda = 3/16$) D3Q19 Lattice Boltzmann Navier--Stokes flow \cite{ginzburg2008,guo2002}, and 3D periodic advection--diffusion heat transfer, validated to $0.00\%\text{--}0.26\%$ against exact analytical benchmarks \cite{shah1978} and a 3-level Grid Convergence Index (GCI) study \cite{roache1994}.
     \item \textbf{Topological Percolation Crossover \& Closed-Form Laws:} Discovery of the $\varepsilon_{\mathrm{cross}} \approx 0.70$ permeability crossover in Gyroid--Primitive hybrids and compact PCSR equations for $a_v^*$, $k_{\mathrm{eff}}^*$, $K^*$, $\beta^*$, and $Nu_{D_h}$ achieving $0.00\%$ variational and positivity violations across $[0,1]^2$.
@@ -362,10 +365,13 @@ A Physics-Constrained Symbolic Regression (PCSR) framework backed by verified 3D
 
 \FloatBarrier
 \section*{CRediT authorship contribution statement}
-\textbf{Samiuddin:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Visualization, Writing -- original draft, Writing -- review \& editing.
+\textbf{Sami Ud Din:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Writing -- original draft, Writing -- review \& editing, Visualization.
 
 \section*{Declaration of competing interest}
 The author declares that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
 
 \section*{Data Availability and Reproducibility}
 All watertight 3D \texttt{.STL} CAD meshes, Python/Numba 3D homogenization and TRT-LBM solvers, ANSYS Fluent cross-verification scripts and datasets, validation suites, 3D transport datasets, PCSR symbolic regression engine, and plotting scripts are openly archived at \url{https://github.com/samiuddin2003/tpms-symbolic-regression-research}.
