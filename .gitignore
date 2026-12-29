@@ -11,3 +11,6 @@ paper/*.out
 paper/*.spl
 paper/preview_*.png
 results/*.npz
+ansys_3d/meshes/
+*.msh
+*.h5

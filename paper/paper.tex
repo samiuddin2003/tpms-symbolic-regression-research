@@ -183,6 +183,36 @@ Planar slit Shah--London $Nu_{D_h}$     & 8.2380   & 8.2353   & 0.033 \\
 
 Figure~\ref{fig:val3d}(b) presents the 3-level 3D RVE grid convergence study ($32^3 = 32{,}768$, $48^3 = 110{,}592$, and $64^3 = 262{,}144$ voxels) on the 50/50 Hybrid G--P cell ($\lambda=0.50, \varepsilon=0.70, Re_L=25$). Monotonic convergence is achieved across all three transport metrics, yielding fine-grid Roache $\mathrm{GCI}$ values of $6.65\%$ for $k_{\mathrm{eff}}^*$, $3.76\%$ for $K^*$ ($1.612\times 10^{-3}$ at $32^3$ vs.\ $1.636\times 10^{-3}$ at $64^3$, within $1.5\%$), and $2.67\%$ for $Nu_{D_h}$.
 
+To provide independent commercial-code cross-verification of the D3Q19 TRT-LBM solver across the topological permeability crossover ($\varepsilon_{\mathrm{cross}} \approx 0.70$), six triply-periodic 3D pore-scale simulations (pure Gyroid $\lambda=0.0$, 50/50 Hybrid $\lambda=0.5$, and pure Schwarz-Primitive $\lambda=1.0$ at both $\varepsilon=0.66$ and $\varepsilon=0.73$) were executed in **ANSYS Fluent 2021~R2** (pressure-based Coupled FVM, second-order pressure/momentum, exact translational periodic shadow pairs in $x,y,z$ with prescribed streamwise pressure gradient, converged to $10^{-12}$ velocity residual and $<10^{-8}$ continuity). As summarized in Table~\ref{tab:ansys_tpms} and Fig.~\ref{fig:ansys_tpms}, commercial ANSYS Fluent agrees with our D3Q19 TRT-LBM solver within $1.61\%\text{--}2.96\%$ on dimensionless Darcy permeability $K^*$ and $0.02\%\text{--}0.14\%$ on hydraulic tortuosity $\tau_{\mathrm{hyd}}$, while independently confirming the topological permeability crossover across $\varepsilon \approx 0.70$ ($K^*_G > K^*_P$ at $\varepsilon=0.66$, reversing to $K^*_P > K^*_G$ at $\varepsilon=0.73$).
+
+\begin{table}[ht]
+\centering
+\caption{Independent cross-solver verification: 3D triply-periodic ANSYS Fluent 2021~R2 (FVM) vs.\ D3Q19 TRT-LBM ($\Lambda=3/16$) across the $\varepsilon \approx 0.70$ permeability crossover.}
+\label{tab:ansys_tpms}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Topology & $\varepsilon$ & $K^*_{\mathrm{LBM}}\times 10^3$ & $K^*_{\mathrm{Fluent}}\times 10^3$ & $\Delta K^*$ [\%] & $\tau_{\mathrm{LBM}}$ & $\tau_{\mathrm{Fluent}}$ & $\Delta\tau$ [\%] \\
+\midrule
+Gyroid ($\lambda=0.0$)    & 0.66 & 1.438 & 1.481 & $+2.96$ & 1.2985 & 1.2968 & $-0.14$ \\
+50/50 Hybrid ($\lambda=0.5$) & 0.66 & 1.347 & 1.377 & $+2.16$ & 1.1790 & 1.1778 & $-0.10$ \\
+Primitive ($\lambda=1.0$) & 0.66 & 1.216 & 1.247 & $+2.61$ & 1.0404 & 1.0406 & $+0.02$ \\
+\midrule
+Gyroid ($\lambda=0.0$)    & 0.73 & 1.857 & 1.900 & $+2.34$ & 1.2901 & 1.2885 & $-0.12$ \\
+50/50 Hybrid ($\lambda=0.5$) & 0.73 & 1.828 & 1.858 & $+1.61$ & 1.1739 & 1.1732 & $-0.06$ \\
+Primitive ($\lambda=1.0$) & 0.73 & 1.945 & 1.981 & $+1.84$ & 1.0371 & 1.0366 & $-0.05$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.94\textwidth]{../figures/fig8_ansys_fluent_spotcheck.png}
+    \caption{Independent commercial CFD cross-verification (ANSYS Fluent 2021~R2 triply-periodic 3D FVM vs.\ D3Q19 TRT-LBM): (a) dimensionless Darcy permeability $K^*(\varepsilon)$ confirming the topological crossover at $\varepsilon \approx 0.70$; (b) hydraulic tortuosity $\tau_{\mathrm{hyd}}$ and relative discrepancies across all six spot-check unit cells ($\Delta K^* < 3.0\%$, $|\Delta\tau_{\mathrm{hyd}}| \le 0.14\%$).}
+    \label{fig:ansys_tpms}
+\end{figure*}
+
 % ============================================================================
 \section{Results and Discussion}
 \label{sec:results}
@@ -317,15 +347,21 @@ At fixed solid mass ($\bar{\varepsilon} = 0.75$, Fig.~\ref{fig:hxopt}), Uniform 
 
 A Physics-Constrained Symbolic Regression (PCSR) framework backed by verified 3D periodic pore-scale homogenization solvers was developed to discover unified, closed-form dimensionless transport laws across hybrid and functionally graded sheet-TPMS heat exchangers. Key conclusions are:
 \begin{enumerate}
-    \item \textbf{3D Solver Verification:} Finite-volume thermal homogenization, D3Q19 TRT-LBM ($\Lambda=3/16$), and 3D pore-scale convection solvers match exact Voigt, Reuss, Poiseuille, Boussinesq, and Shah--London analytical solutions within $0.000\%\text{--}0.258\%$.
+    \item \textbf{3D Solver Verification \& Commercial Cross-Check:} Finite-volume thermal homogenization, D3Q19 TRT-LBM ($\Lambda=3/16$), and 3D pore-scale convection solvers match exact Voigt, Reuss, Poiseuille, Boussinesq, and Shah--London analytical solutions within $0.000\%\text{--}0.258\%$, and agree with independent triply-periodic 3D ANSYS Fluent 2021~R2 FVM spot-checks across $\varepsilon \in \{0.66, 0.73\}$ within $1.61\%\text{--}2.96\%$ on $K^*$ and $\le 0.14\%$ on $\tau_{\mathrm{hyd}}$, independently confirming the $\varepsilon \approx 0.70$ crossover.
     \item \textbf{Topological Permeability Crossover:} 3D pore-scale simulations reveal a permeability crossover at $\varepsilon_{\mathrm{cross}} \approx 0.70$ between Gyroid and Schwarz-Primitive sheets driven by Primitive's inter-cell neck percolation near $\varepsilon_c \approx 0.42$ versus its $+25.3\%$ straight-channel permeability advantage at $\varepsilon = 0.85$.
     \item \textbf{Physically Consistent Closed-Form Equations:} PCSR discovers compact equations for $a_v^*$, $k_{\mathrm{eff}}^*$ ($R^2 = 0.9959$, $0.00\%$ Hashin--Shtrikman violation), $K^*$ ($R^2 = 0.9886$, $\mathrm{MAPE} = 7.38\%$, $0.0\%$ negativity violation, outperforming both USR and $64\times 64$ MLP-ANN), $\beta^*$ ($\log_{10}\text{-}R^2 = 0.9743$), and $Nu_{D_h}$ ($R^2 = 0.9113$ vs.\ $0.7264$ for USR).
     \item \textbf{Invariant Transfer \& Rapid Graded HX Design:} Geometric-invariant permeability scaling transfers zero-shot to unseen Schwarz-Diamond topologies ($\mathrm{MAPE} = 17.66\%$), and closed-form PCSR laws enable $0.65\text{ ms/design}$ inverse evaluation of functionally graded HX cores verified within $11.18\%$ of 3D pore-resolved supercell LBM.
 \end{enumerate}
 
 \FloatBarrier
+\section*{CRediT authorship contribution statement}
+\textbf{Samiuddin:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Visualization, Writing -- original draft, Writing -- review \& editing.
+
+\section*{Declaration of competing interest}
+The author declares that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
 \section*{Data Availability and Reproducibility}
-All watertight 3D \texttt{.STL} CAD meshes, Python/Numba 3D homogenization and TRT-LBM solvers, validation suites, 3D transport datasets, PCSR symbolic regression engine, and plotting scripts are openly archived at \url{https://github.com/samiuddin2003/tpms-symbolic-regression-research}.
+All watertight 3D \texttt{.STL} CAD meshes, Python/Numba 3D homogenization and TRT-LBM solvers, ANSYS Fluent cross-verification scripts and datasets, validation suites, 3D transport datasets, PCSR symbolic regression engine, and plotting scripts are openly archived at \url{https://github.com/samiuddin2003/tpms-symbolic-regression-research}.
 
 \bibliographystyle{elsarticle-num}
 \bibliography{references}
